@@ -18,6 +18,11 @@ jobs:
       RC: C:/Program Files/LLVM/bin/llvm-rc.exe
 
     steps:
+      # The logs are public: hide the account name of the runner.
+      - name: Hide the account name
+        shell: pwsh
+        run: Write-Output "::add-mask::$env:USERNAME"
+
       - name: Checkout project and submodules
         uses: actions/checkout@v4
         with:
@@ -98,6 +103,10 @@ jobs:
     runs-on: [self-hosted, Linux, X64]
 
     steps:
+      # The logs are public: hide the account name of the runner.
+      - name: Hide the account name
+        run: echo "::add-mask::$(id -un)"
+
       - name: Checkout project and submodules
         uses: actions/checkout@v4
         with:
