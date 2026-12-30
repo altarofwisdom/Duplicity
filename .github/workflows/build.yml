@@ -1,0 +1,123 @@
+name: Build
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  windows:
+    name: Build Windows
+    runs-on: [self-hosted, Windows, X64]
+    env:
+      BUILD_DIR: C:\duplicity-build
+      WEBVIEW2_VERSION: 1.0.4370.26
+      # JUCE configures its own helper tool separately: it reads these, not the -D options.
+      CC: C:/Program Files/LLVM/bin/clang.exe
+      CXX: C:/Program Files/LLVM/bin/clang++.exe
+      RC: C:/Program Files/LLVM/bin/llvm-rc.exe
+
+    steps:
+      - name: Checkout project and submodules
+        uses: actions/checkout@v4
+        with:
+          clean: false
+          submodules: recursive
+
+      - name: Fetch build dependencies
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $ProgressPreference = "SilentlyContinue"
+          $deps = Join-Path $env:BUILD_DIR "deps"
+          New-Item -ItemType Directory -Force $deps | Out-Null
+          $webview = Join-Path $deps "Microsoft.Web.WebView2.$env:WEBVIEW2_VERSION"
+          if (-not (Test-Path "$webview\build\native\include\WebView2.h")) {
+            Invoke-WebRequest "https://www.nuget.org/api/v2/package/Microsoft.Web.WebView2/$env:WEBVIEW2_VERSION" -OutFile "$deps\webview2.zip"
+            Expand-Archive "$deps\webview2.zip" $webview -Force
+          }
+          if (-not (Test-Path "$deps\MicrosoftEdgeWebview2Setup.exe")) {
+            Invoke-WebRequest "https://go.microsoft.com/fwlink/p/?LinkId=2124703" -OutFile "$deps\MicrosoftEdgeWebview2Setup.exe"
+          }
+          # ffmpeg creates the audio files of the tests; it is neither linked nor shipped.
+          if (-not (Get-ChildItem "$deps\ffmpeg" -Recurse -Filter ffmpeg.exe -ErrorAction SilentlyContinue)) {
+            Invoke-WebRequest "https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-master-latest-win64-lgpl.zip" -OutFile "$deps\ffmpeg.zip"
+            Expand-Archive "$deps\ffmpeg.zip" "$deps\ffmpeg" -Force
+          }
+
+      - name: Configure CMake
+        shell: pwsh
+        run: |
+          # A helper tool that never built keeps its compiler choice: configure it again.
+          $helper = Join-Path $env:BUILD_DIR "external\JUCE\tools"
+          if ((Test-Path $helper) -and -not (Get-ChildItem $helper -Recurse -Filter juceaide.exe)) { Remove-Item $helper -Recurse -Force }
+          cmake -B $env:BUILD_DIR -S $env:GITHUB_WORKSPACE -G Ninja `
+            -DCMAKE_BUILD_TYPE=Release `
+            -DJUCE_WEBVIEW2_PACKAGE_LOCATION="$env:BUILD_DIR\deps" `
+            -DCMAKE_C_COMPILER="C:/Program Files/LLVM/bin/clang.exe" `
+            -DCMAKE_CXX_COMPILER="C:/Program Files/LLVM/bin/clang++.exe" `
+            -DCMAKE_AR="C:/Program Files/LLVM/bin/llvm-ar.exe" `
+            -DCMAKE_RANLIB="C:/Program Files/LLVM/bin/llvm-ranlib.exe" `
+            -DCMAKE_LINKER="C:/Program Files/LLVM/bin/lld-link.exe" `
+            -DCMAKE_RC_COMPILER="C:/Program Files/LLVM/bin/llvm-rc.exe"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Clean objects built by another compiler
+        shell: pwsh
+        run: |
+          $stamp = Join-Path $env:BUILD_DIR "compiler-version.txt"
+          $current = (& "C:\Program Files\LLVM\bin\clang++.exe" --version | Select-Object -First 1)
+          $previous = if (Test-Path $stamp) { (Get-Content $stamp -Raw).Trim() } else { "" }
+          if ($previous -ne $current) {
+            cmake --build $env:BUILD_DIR --target clean
+          }
+          Set-Content -Path $stamp -Value $current
+
+      - name: Build
+        run: cmake --build $env:BUILD_DIR --config Release --target Duplicity duplicity-worker duplicity-tests -j 4
+
+      - name: Run tests
+        shell: pwsh
+        run: |
+          $env:DUPLICITY_FFMPEG = (Get-ChildItem "$env:BUILD_DIR\deps\ffmpeg" -Recurse -Filter ffmpeg.exe | Select-Object -First 1).FullName
+          & "$env:BUILD_DIR\duplicity-tests_artefacts\Release\duplicity-tests.exe"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Build Windows installer
+        shell: pwsh
+        run: |
+          $root = "$env:BUILD_DIR\Duplicity_artefacts\Release"
+          & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" "/DBuildRoot=$root" "/DRedist=$env:BUILD_DIR\deps" "/O$env:BUILD_DIR" installer\windows\Duplicity.iss
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Get-ChildItem "$env:BUILD_DIR\Duplicity-V*-Setup.exe" | ForEach-Object { Write-Host "Installer: $($_.FullName) ($($_.Length) bytes)" }
+
+      # The installer stays on the self-hosted runner: C:\duplicity-build\Duplicity-V<version>-Win64-Setup.exe
+
+  linux:
+    name: Build Linux
+    runs-on: [self-hosted, Linux, X64]
+
+    steps:
+      - name: Checkout project and submodules
+        uses: actions/checkout@v4
+        with:
+          clean: false
+          submodules: recursive
+
+      # Outside the checkout and kept between runs.
+      - name: Choose the build folder
+        run: echo "BUILD_DIR=$RUNNER_WORKSPACE/build" >> "$GITHUB_ENV"
+
+      - name: Configure CMake
+        run: cmake -B "$BUILD_DIR" -S "$GITHUB_WORKSPACE" -G Ninja -DCMAKE_BUILD_TYPE=Release
+
+      - name: Build
+        run: cmake --build "$BUILD_DIR" --target Duplicity duplicity-worker duplicity-tests -j 12
+
+      - name: Run tests
+        run: '"$BUILD_DIR/duplicity-tests_artefacts/Release/duplicity-tests"'
+
+      - name: Build Debian package
+        run: sh installer/linux/make-deb.sh "$BUILD_DIR/Duplicity_artefacts/Release" "$BUILD_DIR"
+
+      # The package stays on the self-hosted runner: $BUILD_DIR/duplicity-audio_<version>_amd64.deb

@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Duplicity — UI mock-up</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app">
+  <header id="toolbar">
+    <nav id="views" aria-label="Views"></nav>
+    <div class="spacer"></div>
+    <select id="mode" aria-label="Scan mode">
+      <option value="dups">Find duplicates</option>
+      <option value="analysis">Audio analysis</option>
+    </select>
+    <button id="btnStart" class="primary">▶ Start</button>
+    <button id="btnStop" disabled>■ Stop</button>
+    <div class="spacer"></div>
+    <button id="btnFile">File ▾</button>
+    <button id="btnPrefs" title="Preferences (⌘,)">⚙ Preferences</button>
+    <button id="btnHelp" title="Help">?</button>
+  </header>
+  <div id="subbar"></div>
+  <main id="main"></main>
+  <footer id="status">
+    <span id="statusText">Ready</span>
+    <progress id="progress" max="100" value="0" hidden></progress>
+    <span id="eta"></span>
+    <div class="spacer"></div>
+    <span id="counters"></span>
+  </footer>
+</div>
+<div id="menu" class="menu" hidden></div>
+<div id="windows"></div>
+<div id="toast" role="status" hidden></div>
+<script src="data.js"></script>
+<script src="table.js"></script>
+<script src="dialogs.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

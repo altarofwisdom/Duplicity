@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Duplicity
+Comment=Find duplicate music files
+Exec=/opt/duplicity/Duplicity
+Icon=duplicity
+Categories=AudioVideo;Audio;Utility;

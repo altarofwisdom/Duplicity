@@ -1,0 +1,30 @@
+[submodule "external/JUCE"]
+	path = external/JUCE
+	url = https://github.com/juce-framework/JUCE.git
+[submodule "external/Catch2"]
+	path = external/Catch2
+	url = https://github.com/catchorg/Catch2.git
+[submodule "external/taglib"]
+	path = external/taglib
+	url = https://github.com/taglib/taglib.git
+[submodule "external/ogg"]
+	path = external/ogg
+	url = https://github.com/xiph/ogg.git
+[submodule "external/opus"]
+	path = external/opus
+	url = https://github.com/xiph/opus.git
+[submodule "external/opusfile"]
+	path = external/opusfile
+	url = https://github.com/xiph/opusfile.git
+[submodule "external/WavPack"]
+	path = external/WavPack
+	url = https://github.com/dbry/WavPack.git
+[submodule "external/alac"]
+	path = external/alac
+	url = https://github.com/macosforge/alac.git
+[submodule "external/minimp3"]
+	path = external/minimp3
+	url = https://github.com/lieff/minimp3.git
+[submodule "external/faad2"]
+	path = external/faad2
+	url = https://github.com/knik0/faad2.git

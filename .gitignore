@@ -1,0 +1,5 @@
+.DS_Store
+.cache/
+build/
+Log.txt
+installer/windows/*.exe
